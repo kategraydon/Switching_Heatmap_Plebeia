@@ -1,0 +1,6 @@
+"0","counts <- heat_map_sequence_df %>%
+  count(value)
+"
+"2","Error in heat_map_sequence_df %>% count(value) : 
+  could not find function ""%>%""
+"

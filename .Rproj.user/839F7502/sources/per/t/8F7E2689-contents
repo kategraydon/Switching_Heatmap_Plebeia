@@ -1,0 +1,167 @@
+---
+title: "Switching_Heatmap_Plebeia"
+author: "Kate Graydon"
+date: "`r Sys.Date()`"
+output:
+  html_document: default
+  word_document: default
+  pdf_document: default
+editor_options:
+  markdown:
+    wrap: 72
+---
+
+------------------------------------------------------------------------
+
+# Setup
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE, cache = TRUE)
+knitr::opts_chunk$set(
+  comment = '', fig.width = 6, fig.height = 3)
+knitr::opts_chunk$set(
+  dev = "ragg_png",
+  dpi = 300)
+
+```
+
+## Load Packages
+
+```{r Load Packages}
+library(tidyverse)
+library(ggplot2)
+install.packages("patchwork")
+library(patchwork)
+library(dplyr)
+
+```
+
+## Read in Data and drop rows
+
+```{r Read in Switching Data}
+
+Switch_data <- read.csv("./Switching_Analysis_Plebeia.csv", header = TRUE)
+
+ 
+Switch_data <- subset(Switch_data, select = c("Treatment", "Switch.","Flower"))
+
+Switch_data$Switch. <- as.numeric(Switch_data$Switch.)
+Switch_data$Treatment <- as.factor(Switch_data$Treatment)
+Switch_data$Treatment <- trimws(Switch_data$Treatment)
+
+
+```
+
+## Subset the data again into Patchy or Sequence
+
+
+```{r Total Landings on Patchy}
+library(dplyr)
+
+#Split the data by treatment into Patchy and Sequence, keeping patchy
+Patchy_data <- split(Switch_data, Switch_data$Treatment == "Patchy")
+#..... keep the columns where this condition (Patchy) was TRUE and drop the FALSE. Re-pipe back into same vector
+Patchy_data <- Patchy_data$`TRUE`
+
+# This time, split by when switch = 1 and keep only the 1s
+
+Patchy_Switch_data <- split(Patchy_data, Patchy_data$Switch. == "1")
+Patchy_Switch_data <- Patchy_Switch_data$`TRUE`
+
+#Remove the treatment column
+Patchy_Switch_data$Treatment <- NULL
+
+#Only fourteen counts of data
+
+
+#Split the data by treatment into Patchy and Sequence, keeping sequence this time
+Sequence_data <- split(Switch_data, Switch_data$Treatment == "Sequence")
+#..... keep the columns where this condition (Patchy) was TRUE and drop the FALSE. Re-pipe back into same vector
+Sequence_data <- Sequence_data$`TRUE`
+
+# This time, split by when switch = 1 and keep only the 1s
+Sequence_Switch_data <- split(Sequence_data, Sequence_data$Switch. == "1")
+Sequence_Switch_data <- Sequence_Switch_data$`TRUE`
+
+#Remove the treatment column
+Sequence_Switch_data$Treatment <- NULL
+
+Sequence_Switch_data$Switch. <- NULL   # only if that column exists
+
+Sequence_Switch_data <- Sequence_Switch_data %>%
+  separate(Flower, into = c("Letter", "Number"), sep = 1)
+#Twenty-five counts of data
+
+```
+
+### Heat Map Patchy Switches
+
+```{r, label='Heat_Map_Patchy', echo=FALSE, include=TRUE}
+library(dplyr); library(tidyr); library(ggplot2)
+
+Patchy_counts <- Patchy_Switch_data %>%
+  count(Letter, Number) %>%
+  complete(Letter = c("A", "B"), Number = as.character(1:6), fill = list(n = 0)) %>%
+  mutate(Number = factor(Number, levels = 1:6),
+         Letter = factor(Letter, levels = c("B", "A")))   # A on top
+
+heat_map_patchy_switches <- ggplot(Patchy_counts, aes(x = Number, y = Letter, fill = n)) +
+  geom_tile(color = "white") +
+  geom_text(aes(label = n), color = "black", size = 5) +
+  scale_fill_gradient(low = "dodgerblue", high = "darkorange") +
+  labs(title = "Frequency Heatmap Patchy", x = "Number", y = "Letter", fill = "Switches") +
+  theme_minimal()
+
+heat_map_patchy_switches
+
+
+```
+
+
+### Heat Map Sequence
+
+```{r, label='Heat_Map_Sequence', echo=FALSE, include=TRUE}
+library(dplyr); library(tidyr); library(ggplot2)
+
+Sequence_counts <- Sequence_Switch_data %>%
+  count(Letter, Number) %>%
+  complete(Letter = c("A", "B"), Number = as.character(1:6), fill = list(n = 0)) %>%
+  mutate(Number = factor(Number, levels = 1:6),
+         Letter = factor(Letter, levels = c("B", "A")))   # A on top
+
+heat_map_sequence_switches <- ggplot(Sequence_counts, aes(x = Number, y = Letter, fill = n)) +
+  geom_tile(color = "white") +
+  geom_text(aes(label = n), color = "black", size = 5) +
+  scale_fill_gradient(low = "dodgerblue", high = "darkorange") +
+  labs(title = "Frequency Heatmap Sequence", x = "Number", y = "Letter", fill = "Switches") +
+  theme_minimal() +
+  theme(legend.position = "none")
+
+heat_map_sequence_switches
+
+
+```
+
+## Cowplot and GGSave - "Heatmap.png"
+
+```{r}
+install.packages("cowplot")
+library(cowplot)
+
+
+
+# Arrange side by side
+heat_map_cowplot <- plot_grid(heat_map_sequence_switches,heat_map_patchy_switches , ncol = 2,
+                              labels = c("A", "B"),
+                              label_size = 12,
+                              rel_widths = c(0.9, 1))
+
+ggsave(
+  filename = "Heatmap_Plebeia_Switches.png",  # file name and extension
+  plot = heat_map_cowplot,              # specify a plot object (optional, defaults to last plot)
+  width = 10,                  # width in inches
+  height = 2,                  # height in inches
+  dpi = 300,                   # resolution (300 for publication quality)
+  units = "in"                 # units: "in", "cm", "mm"
+)
+```
